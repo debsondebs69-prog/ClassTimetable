@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Exam Prep Timetable Generator</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #121214; color: #e1e1e6; }
+        .container { max-width: 800px; margin: auto; background: #1a1a1e; padding: 25px; border-radius: 12px; border: 1px solid #29292e; }
+        h1, h2 { text-align: center; color: #ffffff; }
+        h2 { color: #007bff; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; color: #a4a4af; font-weight: bold; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #29292e; border-radius: 6px; background: #202024; color: #ffffff; box-sizing: border-box; }
+        button { width: 100%; background: #007bff; color: white; border: none; padding: 12px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; margin-top: 10px; }
+        .btn-download { background: #28a745; display: none; margin-top: 10px; }
+        #output-area { display: none; margin-top: 30px; background: #202024; padding: 20px; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: center; border: 1px solid #29292e; }
+        th { background: #2d2d34; color: #007bff; }
+        .day-cell { background: #26262b; font-weight: bold; color: #a4a4af; }
+        .break-text { font-size: 11px; color: #e67e22; display: block; font-weight: bold; }
+        @media print {
+            #setup-form, button, .btn-download { display: none !important; }
+            #output-area { display: block !important; }
+            body { background: white; color: black; }
+            table, th, td { border: 1px solid #000; color: black !important; background: transparent !important; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📅 Exam Prep Timetable Generator</h1>
+    <div id="setup-form">
+        <div class="form-group">
+            <label>Your Full Name:</label>
+            <input type="text" id="student-name" placeholder="e.g. Ojo Bilal">
+        </div>
+        <div class="form-group">
+            <label>Your Exam Subjects (comma separated):</label>
+            <textarea id="subject-list" placeholder="Math, English, Physics, ICT..."></textarea>
+        </div>
+        <div class="form-group">
+            <label>Reading Start Time:</label>
+            <input type="time" id="start-time" value="19:45">
+        </div>
+        <div class="form-group">
+            <label>Subjects to Read per Day:</label>
+            <select id="slots-per-day"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select>
+        </div>
+        <div class="form-group">
+            <label>Study Duration per Slot:</label>
+            <select id="study-duration"><option value="30">30 Mins</option><option value="40">40 Mins</option><option value="45">45 Mins</option><option value="60">1 Hour</option><option value="120" selected>2 Hours</option><option value="180">3 Hours</option><option value="240">4 Hours</option><option value="300">5 Hours</option></select>
+        </div>
+        <div class="form-group">
+            <label>Break Interval (Minutes):</label>
+            <select id="break-interval"><option value="0">No Break</option><option value="5">5 Mins</option><option value="10">10 Mins</option><option value="15" selected>15 Mins</option></select>
+        </div>
+    </div>
+    <button onclick="generateTimetable()">⚡ Generate Timetable</button>
+    <button class="btn-download" id="dl-btn" onclick="window.print()">📥 Download Timetable</button>
+    <div id="output-area">
+        <h2 id="user-title">Your Study Timetable</h2>
+        <table><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
+    </div>
+</div>
+<script>
+function generateTimetable() {
+    var name = document.getElementById('student-name').value || "Student";
+    var rawSubjects = document.getElementById('subject-list').value;
+    var startTimeStr = document.getElementById('start-time').value || "22:00";
+    var studyMinutes = parseInt(document.getElementById('study-duration').value);
+    var breakMinutes = parseInt(document.getElementById('break-interval').value);
+    var slotsPerDay = parseInt(document.getElementById('slots-per-day').value);
+    
+    document.getElementById('user-title').innerText = "📊 " + name + "'s Custom Study Schedule";
+    var days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    
+    var coreSubjects = rawSubjects.split(',').map(function(s){return s.trim();}).filter(function(s){return s.length > 0;});
+    if(coreSubjects.length === 0) coreSubjects = ["Mathematics", "English", "Physics", "Chemistry", "ICT"];
+    
+    var regularSlotsNeeded = 6 * slotsPerDay;
+    var subjectPool = [];
+    while(subjectPool.length < regularSlotsNeeded) { subjectPool = subjectPool.concat(coreSubjects); }
+    subjectPool = subjectPool.slice(0, regularSlotsNeeded).sort(function(){return Math.random() - 0.5;});
+    
+    var timeParts = startTimeStr.split(':');
+    var hours = parseInt(timeParts[0]);
+    var minutes = parseInt(timeParts[1]);
+    
+    var headerHtml = "<tr><th>Day</th>";
+    for(var s = 1; s <= slotsPerDay; s++) {
+        var sStart = String(hours).padStart(2,'0') + ":" + String(minutes).padStart(2,'0');
+        minutes += studyMinutes;
+        if(minutes >= 60){ hours += Math.floor(minutes/60); minutes %= 60; hours %= 24; }
+        var sEnd = String(hours).padStart(2,'0') + ":" + String(minutes).padStart(2,'0');
+        headerHtml += "<th>Slot " + s + "<br><span style='font-size:11px;font-weight:normal;color:#bdc3c7;'>" + sStart + " - " + sEnd + "</span></th>";
+        if(s < slotsPerDay && breakMinutes > 0) {
+            minutes += breakMinutes;
+            if(minutes >= 60){ hours += Math.floor(minutes/60); minutes %= 60; hours %= 24; }
+        }
+    }
+    headerHtml += "</tr>";
+    document.getElementById('table-head').innerHTML = headerHtml;
+    
+    var colors = ["#1e293b", "#1e3a8a", "#064e3b", "#581c87", "#701a75", "#4c1d95", "#312e81"];
+    var tableRows = "", poolIdx = 0;
+    
+    days.forEach(function(day) {
+        tableRows += "<tr><td class='day-cell'>" + day + "</td>";
+        for(var s = 0; s < slotsPerDay; s++) {
+            var subject = "", bg = "#26262b";
+            if(day === "Sunday") {
+                subject = "Revision Slot 📝"; bg = "#3f3f46";
+            } else {
+                subject = subjectPool[poolIdx++] || "Study Setup";
+                var sum = 0; for(var c=0; c<subject.length; c++) sum += subject.charCodeAt(c);
+                bg = colors[sum % colors.length];
+            }
+            var bk = (s < slotsPerDay - 1 && breakMinutes > 0) ? "<span class='break-text'>☕ " + breakMinutes + "m break</span>" : "";
+            tableRows += "<td style='background-color:" + bg + ";'>" + subject + bk + "</td>";
+        }
+        tableRows += "</tr>";
+    });
+    
+    document.getElementById('table-body').innerHTML = tableRows;
+    document.getElementById('output-area').style.display = 'block';
+    document.getElementById('dl-btn').style.display = 'block';
+}
+</script>
+</body>
+</html>
